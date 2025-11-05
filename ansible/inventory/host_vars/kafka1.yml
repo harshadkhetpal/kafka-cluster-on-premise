@@ -1,0 +1,15 @@
+---
+kafka_broker_id: 1
+kafka_advertised_host: kafka1.example.com
+kafka_roles:
+  - broker
+kafka_listeners_overrides:
+  - name: PLAINTEXT
+    port: 9092
+    addr: 0.0.0.0
+  - name: INTERNAL_SSL
+    port: 9093
+    addr: 0.0.0.0
+  - name: EXTERNAL_SSL
+    port: 9094
+    addr: 0.0.0.0

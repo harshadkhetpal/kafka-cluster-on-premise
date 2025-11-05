@@ -1,0 +1,47 @@
+---
+# Kafka-specific defaults applied to Kafka brokers.
+kafka_listener_protocol_map: "PLAINTEXT:PLAINTEXT,INTERNAL_SSL:SSL,EXTERNAL_SSL:SSL"
+kafka_listeners:
+  - name: PLAINTEXT
+    port: 9092
+    addr: 0.0.0.0
+  - name: INTERNAL_SSL
+    port: 9093
+    addr: 0.0.0.0
+  - name: EXTERNAL_SSL
+    port: 9094
+    addr: 0.0.0.0
+
+kafka_inter_broker_listener: INTERNAL_SSL
+kafka_external_listener: EXTERNAL_SSL
+
+kafka_ssl_enabled: true
+kafka_ssl_keystore_password: "{{ vault_kafka_keystore_password | default('ChangeMeKeystore!') }}"
+kafka_ssl_truststore_password: "{{ vault_kafka_truststore_password | default('ChangeMeTruststore!') }}"
+kafka_ssl_keystore_path: "{{ kafka_conf_dir }}/secrets/{{ inventory_hostname }}.keystore.jks"
+kafka_ssl_truststore_path: "{{ kafka_conf_dir }}/secrets/kafka.truststore.jks"
+kafka_ssl_client_auth: required
+
+kafka_sasl_enabled: true
+kafka_sasl_mechanism: SCRAM-SHA-512
+kafka_inter_broker_protocol: SASL_SSL
+kafka_sasl_jaas:
+  username: kafka-cluster
+  password: "{{ vault_kafka_sasl_password | default('ChangeMeSasl!') }}"
+
+kafka_controller_quorum:
+  - host: kafka1.example.com
+    port: 9093
+  - host: kafka2.example.com
+    port: 9093
+  - host: kafka3.example.com
+    port: 9093
+
+kafka_offsets_topic_replication_factor: 3
+kafka_transaction_state_log_replication_factor: 3
+kafka_transaction_state_log_min_isr: 2
+
+kafka_log_cleaner_threads: 2
+kafka_heap_opts: "-Xms4G -Xmx4G"
+kafka_jvm_performance_opts: "-server -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:InitiatingHeapOccupancyPercent=35"
+jmx_exporter_config_path: "{{ kafka_conf_dir }}/jmx_exporter/kafka.yml"

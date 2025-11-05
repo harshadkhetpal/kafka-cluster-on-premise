@@ -1,0 +1,7 @@
+---
+- name: Provision ZooKeeper node(s) only
+  hosts: zookeeper
+  become: true
+  roles:
+    - common
+    - zookeeper

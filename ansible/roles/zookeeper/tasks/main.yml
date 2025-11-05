@@ -1,0 +1,76 @@
+---
+- name: Download ZooKeeper archive
+  ansible.builtin.get_url:
+    url: "{{ zookeeper_download_url }}"
+    dest: "/tmp/apache-zookeeper-{{ zookeeper_version }}-bin.tar.gz"
+    mode: "0644"
+  register: zookeeper_archive
+
+- name: Extract ZooKeeper
+  ansible.builtin.unarchive:
+    src: "{{ zookeeper_archive.dest }}"
+    dest: "{{ zookeeper_base_dir }}"
+    remote_src: true
+    creates: "{{ zookeeper_base_dir }}/apache-zookeeper-{{ zookeeper_version }}-bin"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+
+- name: Symlink current ZooKeeper release
+  ansible.builtin.file:
+    src: "{{ zookeeper_base_dir }}/apache-zookeeper-{{ zookeeper_version }}-bin"
+    dest: "{{ zookeeper_install_dir }}"
+    state: link
+
+- name: Create ZooKeeper data and log directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: "0755"
+  loop:
+    - "{{ zookeeper_data_dir }}"
+    - "{{ zookeeper_log_dir }}"
+
+- name: Deploy zoo.cfg
+  ansible.builtin.template:
+    src: zoo.cfg.j2
+    dest: "{{ zookeeper_conf_dir }}/zoo.cfg"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: "0644"
+  notify: Restart ZooKeeper
+
+- name: Deploy myid file
+  ansible.builtin.template:
+    src: myid.j2
+    dest: "{{ zookeeper_data_dir }}/myid"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: "0644"
+  notify: Restart ZooKeeper
+
+- name: Deploy ZooKeeper environment defaults
+  ansible.builtin.template:
+    src: zookeeper.env.j2
+    dest: "{{ zookeeper_env_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy ZooKeeper systemd service
+  ansible.builtin.template:
+    src: zookeeper.service.j2
+    dest: /etc/systemd/system/zookeeper.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart ZooKeeper
+
+- name: Ensure ZooKeeper service is enabled and started
+  ansible.builtin.systemd:
+    name: zookeeper
+    enabled: true
+    state: started

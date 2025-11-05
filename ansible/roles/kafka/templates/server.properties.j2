@@ -1,0 +1,69 @@
+# Managed by Ansible - Kafka broker configuration
+broker.id={{ kafka_broker_id }}
+node.id={{ kafka_broker_id }}
+process.roles=broker
+
+{% set listeners = kafka_listeners_overrides | default(kafka_listeners) %}
+listeners={% for listener in listeners %}{{ listener.name }}://{{ listener.addr }}:{{ listener.port }}{% if not loop.last %},{% endif %}{% endfor %}
+{% set advertised_host = kafka_advertised_host | default(ansible_host | default(inventory_hostname)) %}
+advertised.listeners={% for listener in listeners %}{{ listener.name }}://{{ advertised_host }}:{{ listener.port }}{% if not loop.last %},{% endif %}{% endfor %}
+listener.security.protocol.map={{ kafka_listener_protocol_map }}
+inter.broker.listener.name={{ kafka_inter_broker_listener }}
+security.inter.broker.protocol={{ kafka_inter_broker_protocol }}
+
+log.dirs={{ kafka_data_dir }}
+num.network.threads=3
+num.io.threads=8
+socket.send.buffer.bytes=102400
+socket.receive.buffer.bytes=102400
+socket.request.max.bytes=104857600
+
+zookeeper.connect={% for server in zookeeper_servers %}{{ server.host }}:{{ zookeeper_client_port }}{% if not loop.last %},{% endif %}{% endfor %}
+zookeeper.connection.timeout.ms=18000
+
+log.retention.hours={{ kafka_retention_hours }}
+log.segment.bytes=1073741824
+log.retention.check.interval.ms=300000
+num.partitions={{ kafka_num_partitions }}
+default.replication.factor={{ kafka_default_replication_factor }}
+min.insync.replicas={{ kafka_min_insync_replicas }}
+offsets.topic.replication.factor={{ kafka_offsets_topic_replication_factor }}
+transaction.state.log.replication.factor={{ kafka_transaction_state_log_replication_factor }}
+transaction.state.log.min.isr={{ kafka_transaction_state_log_min_isr }}
+auto.create.topics.enable={{ kafka_auto_create_topics | bool | ternary('true','false') }}
+
+authorizer.class.name=org.apache.kafka.metadata.authorizer.StandardAuthorizer
+super.users=User:{{ kafka_sasl_jaas.username | default('kafka-cluster') }}
+allow.everyone.if.no.acl.found=false
+
+{% if kafka_ssl_enabled | bool %}
+security.protocol=SSL
+ssl.keystore.location={{ kafka_ssl_keystore_path }}
+ssl.keystore.password={{ kafka_ssl_keystore_password }}
+ssl.key.password={{ kafka_ssl_keystore_password }}
+ssl.truststore.location={{ kafka_ssl_truststore_path }}
+ssl.truststore.password={{ kafka_ssl_truststore_password }}
+ssl.client.auth={{ kafka_ssl_client_auth }}
+ssl.endpoint.identification.algorithm=HTTPS
+{% endif %}
+
+{% if kafka_sasl_enabled | bool %}
+sasl.enabled.mechanisms={{ kafka_sasl_mechanism }}
+sasl.mechanism.inter.broker.protocol={{ kafka_sasl_mechanism }}
+{% for listener in listeners if 'SSL' in listener.name %}
+listener.name.{{ listener.name | lower }}.sasl.enabled.mechanisms={{ kafka_sasl_mechanism }}
+listener.name.{{ listener.name | lower }}.sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required \
+  username="{{ kafka_sasl_jaas.username }}" \
+  password="{{ kafka_sasl_jaas.password }}";
+{% endfor %}
+{% endif %}
+
+metric.reporters=io.prometheus.jmx.JmxReporter
+delete.topic.enable=true
+unclean.leader.election.enable=false
+controlled.shutdown.enable=true
+controlled.shutdown.max.retries=3
+controlled.shutdown.retry.backoff.ms=5000
+
+log.message.format.version={{ kafka_version }}
+inter.broker.protocol.version={{ kafka_version }}

@@ -1,0 +1,16 @@
+[Unit]
+Description=Apache ZooKeeper service
+After=network.target
+
+[Service]
+Type=simple
+User={{ zookeeper_user }}
+Group={{ zookeeper_group }}
+EnvironmentFile={{ zookeeper_env_file }}
+ExecStart={{ zookeeper_install_dir }}/bin/zkServer.sh start-foreground {{ zookeeper_conf_dir }}/zoo.cfg
+ExecStop={{ zookeeper_install_dir }}/bin/zkServer.sh stop
+Restart=on-failure
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

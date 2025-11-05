@@ -1,0 +1,97 @@
+---
+- name: Download Kafka archive
+  ansible.builtin.get_url:
+    url: "{{ kafka_download_url }}"
+    dest: "/tmp/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
+    mode: "0644"
+  register: kafka_archive
+
+- name: Extract Kafka
+  ansible.builtin.unarchive:
+    src: "{{ kafka_archive.dest }}"
+    dest: "{{ kafka_base_dir }}"
+    remote_src: true
+    creates: "{{ kafka_base_dir }}/kafka_{{ kafka_scala_version }}-{{ kafka_version }}"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+
+- name: Symlink current Kafka release
+  ansible.builtin.file:
+    src: "{{ kafka_base_dir }}/kafka_{{ kafka_scala_version }}-{{ kafka_version }}"
+    dest: "{{ kafka_install_dir }}"
+    state: link
+
+- name: Ensure Kafka config subdirectories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0750"
+  loop:
+    - "{{ kafka_conf_dir }}"
+    - "{{ kafka_conf_dir }}/secrets"
+    - "{{ kafka_conf_dir }}/jmx_exporter"
+
+- name: Deploy Kafka server.properties
+  ansible.builtin.template:
+    src: server.properties.j2
+    dest: "{{ kafka_conf_dir }}/server.properties"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0640"
+  notify: Restart Kafka
+
+- name: Deploy Kafka log4j configuration
+  ansible.builtin.template:
+    src: log4j.properties.j2
+    dest: "{{ kafka_conf_dir }}/log4j.properties"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0640"
+  notify: Restart Kafka
+
+- name: Deploy Kafka JAAS configuration when SASL is enabled
+  ansible.builtin.template:
+    src: kafka_server_jaas.conf.j2
+    dest: "{{ kafka_conf_dir }}/kafka_server_jaas.conf"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0640"
+  when: kafka_sasl_enabled | bool
+  notify: Restart Kafka
+
+- name: Deploy Kafka environment defaults
+  ansible.builtin.template:
+    src: kafka.env.j2
+    dest: "{{ kafka_env_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy JMX exporter configuration when enabled
+  ansible.builtin.template:
+    src: jmx_exporter.yml.j2
+    dest: "{{ jmx_exporter_config_path }}"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0644"
+  when: jmx_exporter_enabled | bool
+  notify: Restart Kafka
+
+- name: Deploy Kafka systemd service
+  ansible.builtin.template:
+    src: kafka.service.j2
+    dest: /etc/systemd/system/kafka.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart Kafka
+
+- name: Ensure Kafka service is enabled and started
+  ansible.builtin.systemd:
+    name: kafka
+    enabled: true
+    state: started

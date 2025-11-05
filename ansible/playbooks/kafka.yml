@@ -1,0 +1,7 @@
+---
+- name: Provision Kafka brokers only
+  hosts: kafka
+  become: true
+  roles:
+    - common
+    - kafka
