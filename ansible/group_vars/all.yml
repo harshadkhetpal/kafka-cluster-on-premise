@@ -1,0 +1,67 @@
+---
+# Global defaults applied to every host.
+ansible_user: devops
+ansible_become: true
+
+java_package: openjdk-17-jdk-headless
+
+kafka_user: kafka
+kafka_group: kafka
+kafka_base_dir: /opt/kafka
+kafka_install_dir: /opt/kafka/current
+kafka_data_dir: /var/lib/kafka/data
+kafka_log_dir: /var/log/kafka
+kafka_conf_dir: /etc/kafka
+kafka_env_file: /etc/default/kafka
+
+zookeeper_user: kafka
+zookeeper_group: kafka
+zookeeper_base_dir: /opt/zookeeper
+zookeeper_install_dir: /opt/zookeeper/current
+zookeeper_data_dir: /var/lib/zookeeper/data
+zookeeper_log_dir: /var/log/zookeeper
+zookeeper_conf_dir: /etc/zookeeper
+zookeeper_env_file: /etc/default/zookeeper
+
+common_sysctl_settings:
+  net.core.somaxconn: 1024
+  net.ipv4.tcp_fin_timeout: 15
+  net.ipv4.tcp_keepalive_time: 300
+  net.ipv4.tcp_tw_reuse: 1
+  net.ipv4.ip_local_port_range: "1024 65000"
+
+common_limits_settings:
+  - domain: "*"
+    type: soft
+    item: nofile
+    value: 100000
+  - domain: "*"
+    type: hard
+    item: nofile
+    value: 100000
+  - domain: kafka
+    type: soft
+    item: nproc
+    value: 32768
+  - domain: kafka
+    type: hard
+    item: nproc
+    value: 32768
+
+kafka_version: 3.7.0
+kafka_scala_version: 2.13
+kafka_download_url: "https://downloads.apache.org/kafka/{{ kafka_version }}/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
+
+zookeeper_version: 3.9.2
+zookeeper_download_url: "https://downloads.apache.org/zookeeper/zookeeper-{{ zookeeper_version }}/apache-zookeeper-{{ zookeeper_version }}-bin.tar.gz"
+
+jmx_exporter_enabled: true
+jmx_exporter_version: 0.20.0
+jmx_exporter_download_url: "https://repo1.maven.org/maven2/io/prometheus/jmx/jmx_prometheus_javaagent/{{ jmx_exporter_version }}/jmx_prometheus_javaagent-{{ jmx_exporter_version }}.jar"
+jmx_exporter_java_opts: "-javaagent:/opt/jmx_exporter/jmx_prometheus_javaagent.jar=7071:/etc/kafka/jmx_exporter/kafka.yml"
+
+kafka_retention_hours: 168
+kafka_num_partitions: 3
+kafka_default_replication_factor: 3
+kafka_min_insync_replicas: 2
+kafka_auto_create_topics: false

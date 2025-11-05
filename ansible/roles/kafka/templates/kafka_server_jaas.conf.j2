@@ -1,0 +1,11 @@
+KafkaServer {
+  org.apache.kafka.common.security.scram.ScramLoginModule required
+  username="{{ kafka_sasl_jaas.username }}"
+  password="{{ kafka_sasl_jaas.password }}";
+};
+
+Client {
+  org.apache.kafka.common.security.scram.ScramLoginModule required
+  username="{{ kafka_sasl_jaas.username }}"
+  password="{{ kafka_sasl_jaas.password }}";
+};

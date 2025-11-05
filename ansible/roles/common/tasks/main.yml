@@ -1,0 +1,77 @@
+---
+- name: Ensure required apt packages are installed
+  ansible.builtin.apt:
+    name:
+      - "{{ java_package }}"
+      - jq
+      - unzip
+      - tar
+      - wget
+      - net-tools
+    state: present
+    update_cache: true
+
+- name: Create kafka group
+  ansible.builtin.group:
+    name: "{{ kafka_group }}"
+    state: present
+
+- name: Create kafka user
+  ansible.builtin.user:
+    name: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    create_home: false
+    shell: /usr/sbin/nologin
+    system: true
+
+- name: Create common directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0755"
+  loop:
+    - "{{ kafka_base_dir }}"
+    - "{{ kafka_data_dir }}"
+    - "{{ kafka_log_dir }}"
+    - "{{ kafka_conf_dir }}"
+    - "{{ kafka_conf_dir }}/secrets"
+    - "{{ kafka_conf_dir }}/jmx_exporter"
+    - "{{ zookeeper_base_dir }}"
+    - "{{ zookeeper_data_dir }}"
+    - "{{ zookeeper_log_dir }}"
+    - "{{ zookeeper_conf_dir }}"
+  when: item is not none
+
+- name: Deploy system limits configuration
+  ansible.builtin.template:
+    src: limits.conf.j2
+    dest: /etc/security/limits.d/kafka.conf
+    mode: "0644"
+
+- name: Deploy sysctl configuration
+  ansible.builtin.template:
+    src: sysctl.conf.j2
+    dest: /etc/sysctl.d/99-kafka.conf
+    mode: "0644"
+  notify: Reload sysctl
+
+- name: Ensure /opt/jmx_exporter exists when enabled
+  ansible.builtin.file:
+    path: /opt/jmx_exporter
+    state: directory
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0755"
+  when: jmx_exporter_enabled | bool
+
+- name: Download JMX exporter jar when enabled
+  ansible.builtin.get_url:
+    url: "{{ jmx_exporter_download_url }}"
+    dest: /opt/jmx_exporter/jmx_prometheus_javaagent.jar
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0644"
+  when: jmx_exporter_enabled | bool
+
